@@ -287,7 +287,9 @@ module I18n
         end
 
         def translate_localization_format(locale, object, format, options)
-          format.to_s.gsub(/%(|\^)[aAbBpP]/) do |match|
+          format.to_s.gsub(/%%|%\^?[aAbBpP]/) do |match|
+            next match if match == '%%'
+
             case match
             when '%a' then I18n.t!(:"date.abbr_day_names",                  :locale => locale, :format => format)[object.wday]
             when '%^a' then I18n.t!(:"date.abbr_day_names",                 :locale => locale, :format => format)[object.wday].upcase

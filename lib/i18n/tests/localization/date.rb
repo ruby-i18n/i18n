@@ -34,6 +34,16 @@ module I18n
           assert_equal 'Sa', I18n.l(@date, :format => '%a', :locale => :de)
         end
 
+        test "localize Date: escaped date directives remain literal" do
+          assert_equal '%a %A %b %B', I18n.l(@date, :format => '%%a %%A %%b %%B', :locale => :de)
+          assert_equal '%p %P', I18n.l(@date, :format => '%%p %%P', :locale => :de)
+          assert_equal 'Sa %a', I18n.l(@date, :format => :escaped, :locale => :de)
+        end
+
+        test "localize Date: localizes directives after an escaped percent sign" do
+          assert_equal '%Sa %^B MÄRZ', I18n.l(@date, :format => '%%%a %%^B %^B', :locale => :de)
+        end
+
         test "localize Date: given an meridian indicator format it returns the correct meridian indicator" do
           assert_equal 'AM', I18n.l(@date, :format => '%p', :locale => :de)
           assert_equal 'am', I18n.l(@date, :format => '%P', :locale => :de)
@@ -108,6 +118,7 @@ module I18n
                   :default => "%d.%m.%Y",
                   :short => "%d. %b",
                   :long => "%d. %B %Y",
+                  :escaped => "%a %%a",
                 },
                 :day_names => %w(Sonntag Montag Dienstag Mittwoch Donnerstag Freitag Samstag),
                 :abbr_day_names => %w(So Mo Di Mi Do Fr  Sa),
