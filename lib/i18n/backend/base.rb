@@ -307,7 +307,8 @@ module I18n
 
         def pluralization_key(entry, count)
           key = :zero if count == 0 && entry.has_key?(:zero)
-          key ||= count == 1 ? :one : :other
+          key ||= :one if count == 1 && entry.has_key?(:one)
+          key ||= :other
         end
     end
   end
