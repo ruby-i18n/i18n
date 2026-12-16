@@ -20,6 +20,14 @@ class I18nBackendFallbacksTranslateTest < I18n::TestCase
     assert_equal 'Baz in :de-DE', I18n.t(:baz, :locale => :'de-DE')
   end
 
+  test "returns nil for a nil key without a default" do
+    assert_nil I18n.t(nil)
+  end
+
+  test "prefers defaults in the requested locale for a nil key" do
+    assert_equal 'Baz in :de-DE', I18n.t(nil, :locale => :'de-DE', :default => [:bar, :baz])
+  end
+
   test "returns interpolated value if no key provided" do
     assert_equal 'Interpolate %{value}', I18n.t(:interpolate)
   end
