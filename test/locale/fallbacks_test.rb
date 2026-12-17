@@ -3,6 +3,14 @@ require 'test_helper'
 include I18n::Locale
 
 class I18nFallbacksDefaultsTest < I18n::TestCase
+  test "returned fallback arrays are frozen" do
+    fallbacks = Fallbacks.new(:en)
+    assert_predicate fallbacks[:de], :frozen?
+    assert_raises(FrozenError) { fallbacks[:de] << :fr }
+    assert_equal [:de, :en], fallbacks[:de]
+    assert_predicate fallbacks.defaults, :frozen?
+  end
+
   test "defaults to an empty array if no default has been set manually" do
     I18n.default_locale = :'en-US'
     fallbacks = Fallbacks.new
