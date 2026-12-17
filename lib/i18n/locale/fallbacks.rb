@@ -53,7 +53,7 @@ module I18n
       end
 
       def defaults=(defaults)
-        @defaults = defaults.flat_map { |default| compute(default, false) }
+        @defaults = defaults.flat_map { |default| compute(default, false) }.freeze
       end
       attr_reader :defaults
 
@@ -61,7 +61,7 @@ module I18n
         raise InvalidLocale.new(locale) if locale.nil?
         raise Disabled.new('fallback#[]') if locale == false
         locale = locale.to_sym
-        super || store(locale, compute(locale))
+        super || store(locale, compute(locale).freeze)
       end
 
       def map(*args, &block)
