@@ -39,6 +39,13 @@ module I18n
     Concurrent::Map.new { |h, k| h[k] = Concurrent::Map.new }
   end
 
+  @reserved_keys_pattern = nil
+  @reserved_keys_pattern_size = nil
+  @reserved_keys_pattern_source = nil
+  @reserved_keys_hash = nil
+  @reserved_keys_hash_size = nil
+  @reserved_keys_source = nil
+
   # Marks a key as reserved. Reserved keys are used internally,
   # and can't also be used for interpolation. If you are using any
   # extra keys as I18n options, you should call I18n.reserve_key
@@ -46,10 +53,27 @@ module I18n
   def self.reserve_key(key)
     RESERVED_KEYS << key.to_sym
     @reserved_keys_pattern = nil
+    @reserved_keys_hash_size = nil
   end
 
   def self.reserved_keys_pattern # :nodoc:
-    @reserved_keys_pattern ||= /(?<!%)%\{(#{RESERVED_KEYS.join("|")})\}/
+    if @reserved_keys_pattern.nil? || !@reserved_keys_pattern_source.equal?(RESERVED_KEYS) || @reserved_keys_pattern_size != RESERVED_KEYS.size
+      @reserved_keys_pattern = /(?<!%)%\{(#{RESERVED_KEYS.join("|")})\}/
+      @reserved_keys_pattern_size = RESERVED_KEYS.size
+      @reserved_keys_pattern_source = RESERVED_KEYS
+    end
+    @reserved_keys_pattern
+  end
+
+  def self.reserved_keys_hash # :nodoc:
+    if !@reserved_keys_source.equal?(RESERVED_KEYS) || @reserved_keys_hash_size != RESERVED_KEYS.size
+      hash = {}
+      RESERVED_KEYS.each { |k| hash[k] = true }
+      @reserved_keys_hash = hash.freeze
+      @reserved_keys_hash_size = RESERVED_KEYS.size
+      @reserved_keys_source = RESERVED_KEYS
+    end
+    @reserved_keys_hash
   end
 
   module Base
@@ -239,11 +263,14 @@ module I18n
     #  I18n.t(:salutation, any_hash)
     #
     def translate(key = nil, throw: false, raise: false, locale: nil, **options) # TODO deprecate :raise
-      locale ||= config.locale
+      cfg = config
+      locale ||= cfg.locale
       raise Disabled.new('t') if locale == false
-      enforce_available_locales!(locale)
+      if cfg.enforce_available_locales && !cfg.available_locales_set.include?(locale)
+        raise I18n::InvalidLocale.new(locale)
+      end
 
-      backend = config.backend
+      backend = cfg.backend
 
       if key.is_a?(Array)
         key.map do |k|
@@ -393,11 +420,22 @@ module I18n
     def normalize_keys(locale, key, scope, separator = nil)
       separator ||= I18n.default_separator
 
-      [
-        *normalize_key(locale, separator),
-        *normalize_key(scope, separator),
-        *normalize_key(key, separator)
-      ]
+      if scope.nil? || (scope.is_a?(Array) && scope.empty?)
+        [
+          *normalize_key(locale, separator),
+          *normalize_key(key, separator)
+        ]
+      else
+        [
+          *normalize_key(locale, separator),
+          *normalize_key(scope, separator),
+          *normalize_key(key, separator)
+        ]
+      end
+    end
+
+    def normalized_key_parts(key, separator) # :nodoc:
+      normalize_key(key, separator)
     end
 
     # Returns true when the passed locale, which can be either a String or a

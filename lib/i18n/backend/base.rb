@@ -53,16 +53,26 @@ module I18n
           throw(:exception, I18n::MissingTranslation.new(locale, key, options))
         end
 
-        deep_interpolation = options[:deep_interpolation]
         skip_interpolation = options[:skip_interpolation]
-        values = Utils.except(options, *RESERVED_KEYS) unless options.empty?
-        if !skip_interpolation && values && !values.empty?
-          entry = if deep_interpolation
-            deep_interpolate(locale, entry, values)
-          else
-            interpolate(locale, entry, values)
+        if !skip_interpolation && !options.empty?
+          reserved = I18n.reserved_keys_hash
+          values = nil
+          options.each do |k, v|
+            next if reserved[k]
+            (values ||= {})[k] = v
           end
-        elsif entry.is_a?(String) && entry =~ I18n.reserved_keys_pattern
+
+          if values
+            entry = if options[:deep_interpolation]
+              deep_interpolate(locale, entry, values)
+            else
+              interpolate(locale, entry, values)
+            end
+            return entry
+          end
+        end
+
+        if entry.is_a?(String) && (!entry.encoding.ascii_compatible? || entry.include?('%{')) && entry =~ I18n.reserved_keys_pattern
           raise ReservedInterpolationKey.new($1.to_sym, entry)
         end
         entry
@@ -149,6 +159,10 @@ module I18n
         # subjects will be returned directly.
         def resolve(locale, object, subject, options = EMPTY_HASH)
           return subject if options[:resolve] == false
+          unless subject.is_a?(Symbol) || subject.is_a?(Proc)
+            return subject unless subject.is_a?(MissingTranslation)
+            return nil
+          end
           result = catch(:exception) do
             case subject
             when Symbol
@@ -163,8 +177,6 @@ module I18n
             when Proc
               date_or_time = options.delete(:object) || object
               resolve(locale, object, subject.call(date_or_time, **options))
-            else
-              subject
             end
           end
           result unless result.is_a?(MissingTranslation)

@@ -21,13 +21,19 @@ module I18n
     # Return String or raises MissingInterpolationArgument exception.
     # Missing argument's logic is handled by I18n.config.missing_interpolation_argument_handler.
     def interpolate(string, values)
-      raise ReservedInterpolationKey.new($1.to_sym, string) if string =~ I18n.reserved_keys_pattern
+      if (!string.encoding.ascii_compatible? || string.include?('%{')) && string =~ I18n.reserved_keys_pattern
+        raise ReservedInterpolationKey.new($1.to_sym, string)
+      end
       raise ArgumentError.new('Interpolation values must be a Hash.') unless values.kind_of?(Hash)
       interpolate_hash(string, values)
     end
 
     def interpolate_hash(string, values)
-      pattern = INTERPOLATION_PATTERNS_CACHE[config.interpolation_patterns]
+      patterns = config.interpolation_patterns
+      if patterns == DEFAULT_INTERPOLATION_PATTERNS && string.encoding.ascii_compatible? && !string.include?('%')
+        return string
+      end
+      pattern = INTERPOLATION_PATTERNS_CACHE[patterns]
       interpolated = false
 
       interpolated_string = string.gsub(pattern) do |match|
