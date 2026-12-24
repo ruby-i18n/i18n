@@ -649,4 +649,29 @@ class I18nTest < I18n::TestCase
     assert_equal :en, child_saw_locale
     refute_equal parent_config_id, child_config_id
   end
+
+  test "reserved key cache stays in sync with reserve_key and stubbed RESERVED_KEYS" do
+    begin
+      store_translations(:en, :hello => 'Hello %{custom_reserved}', :plain => 'Plain')
+      stub_const(I18n, :RESERVED_KEYS, I18n::RESERVED_KEYS.dup) do
+        I18n.reserve_key(:custom_reserved)
+        assert_equal 'Plain', I18n.t(:plain, custom_reserved: 'ignored')
+        assert_raises(I18n::ReservedInterpolationKey) do
+          I18n.t(:hello, default: 'fallback')
+        end
+      end
+      assert_equal 'Hello world', I18n.t(:hello, custom_reserved: 'world')
+    ensure
+      I18n.instance_variable_set(:@reserved_keys_pattern, nil)
+      I18n.instance_variable_set(:@reserved_keys_hash_size, nil)
+    end
+  end
+
+  test "lookup handles false, nil, and string-key fallback values without combined key array" do
+    store_translations(:en, :nested => { :flag => false, :empty => nil, :'1' => 'one' })
+
+    assert_equal false, I18n.t('nested.flag', default: 'fallback')
+    assert_equal 'fallback', I18n.t('nested.empty', default: 'fallback')
+    assert_equal 'one', I18n.t('nested.1', default: 'fallback')
+  end
 end

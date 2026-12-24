@@ -92,18 +92,37 @@ module I18n
         # <tt>%w(currency format)</tt>.
         def lookup(locale, key, scope = [], options = EMPTY_HASH)
           init_translations unless initialized?
-          keys = I18n.normalize_keys(locale, key, scope, options[:separator])
+          separator = options[:separator] || I18n.default_separator
 
-          keys.inject(translations) do |result, _key|
-            return nil unless result.is_a?(Hash)
-            unless result.has_key?(_key)
-              _key = _key.to_s.to_sym
-              return nil unless result.has_key?(_key)
-            end
-            result = result[_key]
-            result = resolve_entry(locale, _key, result, Utils.except(options.merge(:scope => nil), :count)) if result.is_a?(Symbol)
-            result
+          result = lookup_segment(translations, I18n.normalized_key_parts(locale, separator), locale, options)
+          return nil if result.nil?
+
+          unless scope.nil? || (scope.is_a?(Array) && scope.empty?)
+            result = lookup_segment(result, I18n.normalized_key_parts(scope, separator), locale, options)
+            return nil if result.nil?
           end
+
+          lookup_segment(result, I18n.normalized_key_parts(key, separator), locale, options)
+        end
+
+        private
+
+        def lookup_segment(result, keys, locale, options)
+          i = 0
+          len = keys.length
+          while i < len
+            return nil unless result.is_a?(Hash)
+            _key = keys[i]
+            value = result[_key]
+            if value.nil? && !result.key?(_key)
+              _key = _key.to_s.to_sym
+              value = result[_key]
+              return nil if value.nil? && !result.key?(_key)
+            end
+            result = value.is_a?(Symbol) ? resolve_entry(locale, _key, value, Utils.except(options.merge(:scope => nil), :count)) : value
+            i += 1
+          end
+          result
         end
       end
 
