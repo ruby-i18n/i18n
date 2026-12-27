@@ -52,7 +52,15 @@ module I18n
         default = extract_non_symbol_default!(options) if options[:default]
 
         fallback_options = options.merge(:fallback_in_progress => true, fallback_original_locale: locale)
+        if key == :'i18n.plural.rule' && options[:fallback] == :same_language
+          language = language_subtag(locale)
+        end
+
         I18n.fallbacks[locale].each do |fallback|
+          if language && locale != fallback
+            next unless language.casecmp(language_subtag(fallback)) == 0
+          end
+
           begin
             catch(:exception) do
               result = super(fallback, key, fallback_options)
@@ -117,6 +125,12 @@ module I18n
       end
 
       private
+
+        # Match the primary language subtag, keeping private-use tags (x-...) distinct.
+        def language_subtag(locale)
+          tag = locale.is_a?(Symbol) ? locale.name : locale.to_s
+          tag[/\A[a-z]{2,8}(?=[-_])/i] || tag
+        end
 
         # Overwrite on_fallback to add specified logic when the fallback succeeds.
         def on_fallback(_original_locale, _fallback_locale, _key, _options)
