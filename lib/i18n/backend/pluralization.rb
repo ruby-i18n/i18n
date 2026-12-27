@@ -72,14 +72,29 @@ module I18n
         end
       end
 
+      def reload!
+        super
+      ensure
+        @pluralizer_cache = nil
+      end
+
       protected
 
       def pluralizers
-        @pluralizers ||= {}
+        # Leave a rule table supplied by a subclass intact on reload.
+        @pluralizers || (@pluralizer_cache ||= {})
       end
 
       def pluralizer(locale)
-        pluralizers[locale] ||= I18n.t(:'i18n.plural.rule', :locale => locale, :resolve => false)
+        rules = pluralizers
+        rule = rules[locale]
+        return rule if rule
+
+        # A backend may supply a missing rule later, even without a local write.
+        rule = I18n.t(:'i18n.plural.rule', :locale => locale,
+          :resolve => false, :fallback => :same_language, :default => nil)
+        rules[locale] = rule if rule && !rules.frozen?
+        rule
       end
 
       private
