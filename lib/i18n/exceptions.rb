@@ -89,6 +89,9 @@ module I18n
 
   class InvalidPluralizationData < ArgumentError
     attr_reader :entry, :count, :key
+    # The scoped translation path, distinct from the missing plural form in :key.
+    attr_accessor :translation_keys
+
     def initialize(entry, count, key)
       @entry, @count, @key = entry, count, key
       super "translation data #{entry.inspect} can not be used with :count => #{count}. key '#{key}' is missing."

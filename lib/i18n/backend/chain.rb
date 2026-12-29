@@ -16,7 +16,10 @@ module I18n
     #
     # The implementation assumes that all backends added to the Chain implement
     # a lookup method with the same API as Simple backend does.
-    # 
+    #
+    # Plural forms may be split across backends. Each backend applies its own
+    # pluralization rules until one can translate the requested count.
+    #
     # Fallback translations using the :default option are only used by the last backend of a chain.
     class Chain
       module Implementation
@@ -55,12 +58,25 @@ module I18n
 
         def translate(locale, key, default_options = EMPTY_HASH)
           namespace = nil
+          pluralization_error = nil
           options = Utils.except(default_options, :default)
 
           backends.each do |backend|
             catch(:exception) do
               options = default_options if backend == backends.last
-              translation = backend.translate(locale, key, options)
+              begin
+                translation = backend.translate(locale, key, options)
+              rescue I18n::InvalidPluralizationData => error
+                raise unless options[:count] && error.count == options[:count]
+                # A Proc or a symbol may have triggered a different translation.
+                keys = I18n.normalize_keys(locale, key, options[:scope], options[:separator])
+                raise if error.translation_keys && error.translation_keys != keys
+
+                # Keep the original error if no later backend supplies the missing form.
+                pluralization_error ||= error
+                next
+              end
+
               if namespace_lookup?(translation, options)
                 namespace = _deep_merge(translation, namespace || {})
               elsif !translation.nil? || (options.key?(:default) && options[:default].nil?)
@@ -70,6 +86,7 @@ module I18n
           end
 
           return namespace if namespace
+          raise pluralization_error if pluralization_error
           throw(:exception, I18n::MissingTranslation.new(locale, key, options))
         end
 

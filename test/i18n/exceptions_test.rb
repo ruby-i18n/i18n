@@ -37,6 +37,7 @@ class I18nExceptionsTest < I18n::TestCase
       assert_equal({:other => "bar"}, exception.entry)
       assert_equal 1, exception.count
       assert_equal :one, exception.key
+      assert_equal [:de, :foo], exception.translation_keys
     end
   end
 

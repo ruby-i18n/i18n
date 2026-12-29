@@ -68,6 +68,64 @@ class I18nBackendChainTest < I18n::TestCase
     assert_equal 'one', I18n.t(:plural_2, :count => 1)
   end
 
+  test "uses the first backend that can translate the requested plural form" do
+    @second.store_translations(:en, :plural_1 => { :one => 'one', :other => '%{count} things' })
+
+    assert_equal '1', I18n.t(:plural_1, :count => 1)
+    assert_equal '2 things', I18n.t(:plural_1, :count => 2, :default => 'fallback')
+    assert_equal '0 things', I18n.t(:plural_1, :count => 0)
+  end
+
+  test "continues past incomplete and missing translations to a later backend" do
+    @chain.backends << backend(:en => { :plural_1 => { :other => '%{count} things' } })
+
+    assert_equal '3 things', I18n.t!(:plural_1, :count => 3)
+  end
+
+  test "lets a later backend apply its own pluralization rules" do
+    @second.extend(I18n::Backend::Pluralization)
+    @second.store_translations(:xx, :i18n => { :plural => { :rule => lambda { |n| n == 2 ? :two : :other } } })
+    @first.store_translations(:xx, :items => { :one => 'one' })
+    @second.store_translations(:xx, :items => { :two => 'a pair', :other => 'many' })
+
+    assert_equal 'a pair', I18n.t(:items, :locale => :xx, :count => 2)
+  end
+
+  test "uses the last backend's default when it has no translation for the key" do
+    assert_equal '2 things', I18n.t(:plural_1, :count => 2, :default => '%{count} things')
+  end
+
+  test "raises the first pluralization error when no backend supplies the form" do
+    @second.store_translations(:en, :plural_1 => { :one => 'one' })
+
+    error = assert_raises(I18n::InvalidPluralizationData) { I18n.t(:plural_1, :count => 2) }
+    assert_equal({ :one => '%{count}' }, error.entry)
+    assert_equal :other, error.key
+    assert_equal 2, error.count
+  end
+
+  test "does not hide a missing interpolation argument behind a later plural form" do
+    @first.store_translations(:en, :plural_1 => { :other => '%{name} has %{count} things' })
+    @second.store_translations(:en, :plural_1 => { :other => '%{count} things' })
+
+    assert_raises(I18n::MissingInterpolationArgument) { I18n.t(:plural_1, :count => 2) }
+  end
+
+  test "does not swallow pluralization errors from a nested lookup" do
+    @first.store_translations(:en, :message => proc { I18n.t(:plural_1, :count => 2) })
+    @second.store_translations(:en, :message => 'other message')
+
+    assert_raises(I18n::InvalidPluralizationData) { I18n.t(:message, :count => 1) }
+    assert_raises(I18n::InvalidPluralizationData) { I18n.t(:message, :count => 2) }
+  end
+
+  test "distinguishes the same plural key in different scopes" do
+    @first.store_translations(:en, :list => { :plural_1 => proc { I18n.t(:plural_1, :count => 2) } })
+    @second.store_translations(:en, :list => { :plural_1 => 'other message' })
+
+    assert_raises(I18n::InvalidPluralizationData) { I18n.t(:plural_1, :scope => :list, :count => 2) }
+  end
+
   test "bulk lookup collects results from all backends" do
     assert_equal ['Foo', 'Bar'], I18n.t([:foo, :bar])
     assert_equal ['Foo', 'Bar', 'Bah'], I18n.t([:foo, :bar, :bah], :default => 'Bah')

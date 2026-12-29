@@ -66,6 +66,9 @@ module I18n
           raise ReservedInterpolationKey.new($1.to_sym, entry)
         end
         entry
+      rescue InvalidPluralizationData => error
+        error.translation_keys ||= I18n.normalize_keys(locale, key, options[:scope], options[:separator])
+        raise
       end
 
       def exists?(locale, key, options = EMPTY_HASH)
