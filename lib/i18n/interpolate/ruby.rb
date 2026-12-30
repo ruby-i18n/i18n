@@ -36,14 +36,16 @@ module I18n
         if match == '%%'
           '%'
         else
-          key = ($1 || $2 || match.tr("%{}", "")).to_sym
+          # Only scan the captures when neither default pattern supplied a key.
+          key = $1 || $2 || Regexp.last_match&.captures&.find(&:itself)
+          key = (key || match.tr("%{}", "")).to_sym
           value = if values.key?(key)
                     values[key]
                   else
                     config.missing_interpolation_argument_handler.call(key, values, string)
                   end
           value = value.call(values) if value.respond_to?(:call)
-          $3 ? sprintf("%#{$3}", value) : value
+          $2 && $3 ? sprintf("%#{$3}", value) : value
         end
       end
 
