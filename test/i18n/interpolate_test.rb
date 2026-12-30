@@ -100,7 +100,7 @@ class I18nCustomInterpolationPatternTest < I18n::TestCase
   def setup
     super
     @old_interpolation_patterns = I18n.config.interpolation_patterns
-    I18n.config.interpolation_patterns << /\{\{(\w+)\}\}/
+    I18n.config.interpolation_patterns += [/\{\{(\w+)\}\}/]
   end
 
   def teardown
@@ -110,5 +110,22 @@ class I18nCustomInterpolationPatternTest < I18n::TestCase
 
   test "String interpolation can use custom interpolation pattern" do
     assert_equal "Masao Mutoh", I18n.interpolate("{{first}} {{last}}", :first => "Masao", :last => "Mutoh")
+  end
+
+  test "String interpolation uses the captured key from an appended pattern" do
+    I18n.config.interpolation_patterns << /\$\((\w+)\)/
+    assert_equal "Hello Masao, 3.5%", I18n.interpolate("%{greeting} $(name), %<rate>.1f%%",
+      :greeting => "Hello", :name => "Masao", :rate => 3.5)
+  end
+
+  test "String interpolation reports the captured key when a value is missing" do
+    I18n.config.interpolation_patterns << /\$\((\w+)\)/
+    error = assert_raises(I18n::MissingInterpolationArgument) { I18n.interpolate("$(name)", {}) }
+    assert_equal :name, error.key
+  end
+
+  test "String interpolation does not treat a custom key as a sprintf format" do
+    I18n.config.interpolation_patterns = [/\{(\w+)\}/, /\[(\w+)\]/, /\$\((\w+)\)/]
+    assert_equal "Masao", I18n.interpolate("$(name)", :name => "Masao")
   end
 end
